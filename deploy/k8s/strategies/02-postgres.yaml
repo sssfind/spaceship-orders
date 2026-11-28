@@ -1,0 +1,102 @@
+# Состояние заказов вне пода приложения: общая Postgres для всех реплик и версий.
+# emptyDir достаточно для стенда: данные переживают рестарт order, но не удаление пода БД.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: order
+  namespace: deploy-demo
+data:
+  HTTP_HOST: "0.0.0.0"
+  HTTP_PORT: "8081"
+  HTTP_READ_TIMEOUT: "5s"
+  METRICS_HOST: "0.0.0.0"
+  METRICS_PORT: "9090"
+  DEMO_FAULT: "off"
+  FRONTEND_DIR: /app/frontend
+  LOGGER_LEVEL: info
+  LOGGER_AS_JSON: "true"
+  LOG_OUTPUTS: stdout
+  SERVICE_NAME: order-service
+  POSTGRES_HOST: orders-db
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: orders
+  POSTGRES_SSL_MODE: disable
+  MIGRATION_DIRECTORY: migrations
+  # IAM на стенде стратегий не нужен: /version и /health его не вызывают.
+  IAM_HTTP_BASE_URL: http://127.0.0.1:9
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: order
+  namespace: deploy-demo
+type: Opaque
+stringData:
+  POSTGRES_USER: postgres
+  POSTGRES_PASSWORD: postgres
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: orders-db
+  namespace: deploy-demo
+type: Opaque
+stringData:
+  POSTGRES_USER: postgres
+  POSTGRES_PASSWORD: postgres
+  POSTGRES_DB: orders
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders-db
+  namespace: deploy-demo
+spec:
+  selector:
+    app: orders-db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-db
+  namespace: deploy-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orders-db
+  template:
+    metadata:
+      labels:
+        app: orders-db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17.0-alpine3.20
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: postgres
+              containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: orders-db
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "orders"]
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "orders"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: data
+          emptyDir: {}

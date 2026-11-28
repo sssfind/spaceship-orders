@@ -1,0 +1,82 @@
+# Новая версия (blue / canary). Образ тот же, отличие — APP_VERSION=v2.0.0.
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-v2
+  namespace: deploy-demo
+  labels:
+    app: order
+    version: v2.0.0
+spec:
+  selector:
+    app: order
+    version: v2.0.0
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+    - name: metrics
+      port: 9090
+      targetPort: metrics
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-v2
+  namespace: deploy-demo
+  labels:
+    app: order
+    version: v2.0.0
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: order
+      version: v2.0.0
+  template:
+    metadata:
+      labels:
+        app: order
+        version: v2.0.0
+    spec:
+      initContainers:
+        - name: wait-for-db
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "until nc -z orders-db 5432; do echo waiting for orders-db; sleep 2; done"]
+      containers:
+        - name: order
+          image: order:strategies
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8081
+            - name: metrics
+              containerPort: 9090
+          envFrom:
+            - configMapRef:
+                name: order
+            - secretRef:
+                name: order
+          env:
+            - name: APP_VERSION
+              value: v2.0.0
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi

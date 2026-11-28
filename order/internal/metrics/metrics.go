@@ -35,6 +35,18 @@ var (
 		Name: "orders_revenue_total",
 		Help: "Total revenue from created orders",
 	})
+
+	// version_requests_total{version} растёт на GET /version — по нему видно долю трафика v1/v2.
+	VersionRequestsTotal = promauto.NewCounterVec(prometheus.CounterOpts{
+		Name: "version_requests_total",
+		Help: "Requests to /version labeled by APP_VERSION",
+	}, []string{"version"})
+
+	// app_build_info{version}=1 — какая версия сейчас запущена в этом процессе.
+	AppBuildInfo = promauto.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "app_build_info",
+		Help: "Constant 1, identifies the running APP_VERSION",
+	}, []string{"version"})
 )
 
 func init() {
@@ -48,4 +60,18 @@ func init() {
 	for _, method := range []string{"CARD", "SBP", "CREDIT_CARD", "INVESTOR_MONEY", "UNKNOWN"} {
 		OrdersPaidTotal.WithLabelValues(method)
 	}
+}
+
+func SetAppVersion(version string) {
+	if version == "" {
+		version = "dev"
+	}
+	AppBuildInfo.WithLabelValues(version).Set(1)
+}
+
+func IncVersionRequest(version string) {
+	if version == "" {
+		version = "dev"
+	}
+	VersionRequestsTotal.WithLabelValues(version).Inc()
 }

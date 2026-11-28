@@ -14,6 +14,7 @@ import (
 	healthAPI "order/internal/api/health"
 	iamclient "order/internal/client/iam"
 	"order/internal/config"
+	ordermetrics "order/internal/metrics"
 	customMiddleware "order/internal/middleware"
 	"platform/pkg/closer"
 	"platform/pkg/logger"
@@ -55,6 +56,7 @@ func NewApp(ctx context.Context) (*App, error) {
 	}
 
 	metrics.SetServiceName(cfg.ServiceName())
+	ordermetrics.SetAppVersion(healthAPI.Version())
 
 	closer.AddNamed("logger", func(c context.Context) error {
 		return logger.Shutdown(c)
@@ -116,6 +118,7 @@ func (a *App) initDependencies(ctx context.Context) error {
 	r.Use(logger.HTTP)
 
 	r.Get("/health", healthHandler.HealthCheck)
+	r.Get("/version", healthHandler.VersionInfo)
 
 	if frontendDir := resolveFrontendDir(); frontendDir != "" {
 		mountFrontend(r, frontendDir)
@@ -189,6 +192,7 @@ func (a *App) Run() error {
 
 	ctx := context.Background()
 
+	logger.Info(ctx, fmt.Sprintf("order version %s host %s", healthAPI.Version(), healthAPI.Host()))
 	logger.Info(ctx, fmt.Sprintf("order HTTP Server успешно запущен на %s", a.httpServer.Addr))
 	logger.Info(ctx, fmt.Sprintf("order metrics server запущен на %s", a.metricsServer.Addr))
 
