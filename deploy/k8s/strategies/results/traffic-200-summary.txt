@@ -1,0 +1,9 @@
+Всего успешных ответов: 200
+v1.0.0: 181 (90.5%)
+v2.0.0: 19 (9.5%)
+
+По подам:
+     85 Host: order-v1-5b67fc8656-cqwr5
+     96 Host: order-v1-5b67fc8656-rhqjd
+      8 Host: order-v2-6c976d4dd8-gzknl
+     11 Host: order-v2-6c976d4dd8-k47cq

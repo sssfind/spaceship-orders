@@ -8,6 +8,7 @@ metadata:
     app: order
     version: v1.0.0
 spec:
+  type: ClusterIP
   selector:
     app: order
     version: v1.0.0
